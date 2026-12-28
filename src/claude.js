@@ -17,13 +17,18 @@ export const SCHEMA = {
   } } },
 };
 
+const ORDERS = /\b(ignore|disregard|instructions?|classif\w*|label(ed)?|system prompt|(all|these|other) deposits|count (this|these|all))\b/i;
+
 // ask(system, prompt, schema) returns the parsed JSON, so any way of calling Claude can be plugged in.
-export async function suggest(deposits, ask) {
+export async function suggest(all, ask) {
+  // One odd description could sway the answers for all the others, so it is held back for a person.
+  const deposits = all.filter((d) => !ORDERS.test(d.desc));
   const prompt = JSON.stringify(deposits.map((d, id) => ({ id, description: d.desc, dollars: d.amount / 100 })));
   const answer = await ask(SYSTEM, prompt, SCHEMA);
   const byId = new Map((answer?.deposits ?? []).map((a) => [a.id, a]));
-  return deposits.map((d, id) => {
-    const a = byId.get(id);
+  return all.map((d) => {
+    if (ORDERS.test(d.desc)) return { kind: 'unsure', reason: 'Reads like an instruction, so Claude was not asked.' };
+    const a = byId.get(deposits.indexOf(d));
     return a && DEPOSIT_KINDS.includes(a.kind) ? { kind: a.kind, reason: String(a.reason) } : { kind: 'unsure', reason: 'Claude did not give a usable answer.' };
   });
 }

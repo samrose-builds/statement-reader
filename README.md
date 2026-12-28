@@ -12,7 +12,7 @@ A broker emails a funding application with bank statements attached. This opens 
 | **Sales** | True revenue against the stated monthly figure |
 | **Months** | Missing months, and California's extra month |
 | **Business name** | Whether it's on every statement |
-| **Balances** | Whether each balance follows from the line before it, which catches many edited files |
+| **Balances** | Whether balances follow from line to line and printed totals match, which catches many edited files |
 | **Signature** | Whether the application is signed |
 
 Each answer about advances, sales or balances opens the lines behind it.
@@ -23,6 +23,7 @@ The statement itself is marked up the way a person with highlighters would do it
 
 - **Code does all the math.** Totals, averages, holdback and balance checks never come from a model.
 - **Rules sort clear deposits and payments.** Four or more equal payments, weekly or faster, are marked as a possible advance even when the name gives nothing away.
+- **A deposit that reads like an instruction is never sent to Claude,** so it can't sway the others.
 - **Claude sees only the deposits the rules can't place.** It gets the description and amount, and suggests a label with a reason. It can answer "unsure".
 - **A person makes every other call,** can change any label, and can undo it. The deal record lists each change.
 - **It can't approve or decline a deal.** That button doesn't exist.
@@ -37,10 +38,10 @@ The statement itself is marked up the way a person with highlighters would do it
 
 | | Clear deposits sorted | Wrong labels | Vague ones left for a person |
 |---|---|---|---|
-| Rules only | 24 of 50 | 0 | 10 of 10 |
-| Rules and Claude Sonnet | 50 of 50 | 0 | 10 of 10 |
+| Rules only | 26 of 50 | 0 | 10 of 10 |
+| Rules and Claude Sonnet | 49 of 50 | 0 | 10 of 10 |
 
-I wrote the test set after the first version of the rules. I've improved the rules since, for other reasons. An earlier set of 95 caught six wrong labels, all from the rules.
+Claude's answers vary a little. An earlier run got all 50, and this one left one for a person. I wrote the test set after the first version of the rules. I've improved the rules since, for other reasons. An earlier set of 95 caught six wrong labels, all from the rules.
 
 **All of this data is invented,** and real files will be messier, so expect lower scores. The first thing I'd do with real access is run it on closed deals and count what it gets wrong.
 
@@ -60,7 +61,7 @@ Files you open stay in your browser. Claude's suggestions are saved ones, shown 
 ## Limits
 
 - Scanned or handwritten pages don't work, because they have no text to read.
-- Real PDFs tested so far are Chase personal checking. Other layouts are ones I made to match how banks print them.
+- The only real PDFs tested so far are Chase personal checking. Layouts for Bank of America, Wells Fargo, TD, Truist, US Bank, PNC, Capital One, Mercury and Chase business are covered by made-up files built from public descriptions of how those banks print them, so real ones may still trip it.
 - The balance check only finds edits that break the math. It doesn't replace getting statements from the bank.
 - The limits it uses, such as three months of statements, are examples in [src/deal.js](src/deal.js), not anyone's real rules.
 - It opens a saved email. It isn't connected to an inbox or a CRM.

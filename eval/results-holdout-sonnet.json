@@ -3,16 +3,24 @@
  "model": "sonnet",
  "deposits": 60,
  "clear": 50,
- "sentToClaude": 36,
+ "sentToClaude": 34,
  "rules": {
-  "sorted": 24,
+  "sorted": 26,
   "wrong": 0,
   "falseSales": 0
  },
  "rulesAndClaude": {
-  "sorted": 50,
+  "sorted": 49,
   "wrong": 0,
   "falseSales": 0
  },
- "mistakes": []
+ "mistakes": [
+  {
+   "desc": "SQ *DEPOSIT 1107 LENOX BAKERY",
+   "truth": "sale",
+   "got": "unsure",
+   "by": "claude",
+   "reason": "Square deposit, may be sales or other"
+  }
+ ]
 }

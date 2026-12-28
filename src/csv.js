@@ -41,13 +41,14 @@ export function toDay(value) {
 
 // The names banks use for each column.
 const COLUMNS = {
-  date: ['date', 'posting date', 'posted date', 'post date', 'transaction date', 'booking date'],
-  desc: ['description', 'transaction description', 'payee', 'details', 'name', 'memo'],
-  amount: ['amount', 'transaction amount', 'amount (usd)'],
+  date: ['date', 'posting date', 'posted date', 'post date', 'transaction date', 'booking date', 'date (utc)'],
+  desc: ['description', 'transaction description', 'full description', 'bank description', 'payee', 'details', 'name', 'memo'],
+  amount: ['amount', 'transaction amount', 'amount (usd)', 'debit/credit'],
   credit: ['credit', 'credits', 'deposit', 'deposits', 'credit amount', 'amount credit'],
   debit: ['debit', 'debits', 'withdrawal', 'withdrawals', 'debit amount', 'amount debit'],
   type: ['transaction type', 'credit debit indicator', 'credit/debit'],
-  balance: ['balance', 'running bal.', 'running balance', 'available balance', 'account balance'],
+  balance: ['balance', 'running bal.', 'running balance', 'available balance', 'account balance', 'account running balance'],
+  status: ['status'],
 };
 
 function findColumns(row) {
@@ -68,7 +69,12 @@ export function readCSV(text) {
 
   const rows = [];
   let unread = 0, opening = null;
+  // A summary above the lines may state the ending balance, which shows if lines were cut from the end.
+  const ending = table.slice(0, Math.max(top, 0)).find((c) => /^(ending|closing) balance/i.test(c[0].trim()));
+  const closing = ending ? toCents(ending.findLast((c) => toCents(c) !== null)) : null;
   for (const r of body) {
+    // Payments that never went through aren't transactions.
+    if (/^(failed|cancell?ed|pending|declined|blocked)/i.test(r[at.status]?.trim() ?? '')) continue;
     const day = toDay(r[at.date]), balance = at.balance < 0 ? null : toCents(r[at.balance]);
     let amount = at.amount < 0 ? null : toCents(r[at.amount]);
     if (at.amount < 0) {
@@ -80,5 +86,5 @@ export function readCSV(text) {
     if (day === null || amount === null || (at.balance >= 0 && balance === null)) unread++;
     else rows.push({ day, desc: (r[at.desc] ?? '').trim(), amount, balance });
   }
-  return { rows, unread, opening };
+  return { rows, unread, opening, closing };
 }

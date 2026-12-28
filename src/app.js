@@ -48,12 +48,13 @@ const line = (view, label, value, style = '') =>
 const fact = (label, value, style = '') => `<div class="l ${style}"><span>${label}</span><span>${value}</span></div>`;
 
 function drawSums() {
-  const { all, months, positions, checks, missing, monthly, monthlyMost, taken, holdback, breaks, days, unread, hasBalance, worked, gap, opening, more } = result;
+  const { all, months, positions, checks, missing, monthly, monthlyMost, taken, holdback, breaks, days, unread, hasBalance, worked, gap, opening, more, totalsOff } = result;
   const sales = total(all.sales), unclear = positions.filter((p) => p.often === 'Unclear');
   const lowest = Math.min(...days.map((d) => d.balance));
   $('sheet').innerHTML = [
     breaks.length ? `<p class="warn">${plural(breaks.length, 'balance')} ${breaks.length === 1 ? "doesn't" : "don't"} add up. The file may have been changed, or lines are missing. <button class="link" id="ring">${breaks.length > 1 ? 'Show next' : 'Show'}</button></p>` : '',
     gap && !breaks.length ? `<p class="warn">The lines come to ${usd(Math.abs(gap), 2)} ${gap > 0 ? 'less' : 'more'} than the ending balance printed on the statement. Something was changed, or lines are missing.</p>` : '',
+    totalsOff ? `<p class="warn">${totalsOff === 1 ? 'A section\'s lines don\'t' : `${totalsOff} sections\' lines don\'t`} match the total printed under ${totalsOff === 1 ? 'it' : 'them'}. Something was changed, or lines are missing.</p>` : '',
     '<h2>Sales</h2>',
     line('deposits', 'All deposits', usd(total(all.deposits))),
     line('funding', pen('funding', 'Funding deposits'), usd(-total(all.funding))),
@@ -78,7 +79,7 @@ function drawSums() {
     '<h2>Balance</h2>',
     ...(hasBalance ? [fact('Average daily balance', usd(all.average)), fact('Lowest day', usd(lowest), lowest < 0 ? 'red' : ''), line('below', 'Days below zero', all.belowZero.length)] : []),
     line('bounced', 'NSF and overdraft fees', all.bounced.length),
-    breaks.length || gap ? '' : `<p class="note">${checked({ hasBalance, worked, opening })}</p>`,
+    breaks.length || gap || totalsOff ? '' : `<p class="note">${checked({ hasBalance, worked, opening })}</p>`,
     more ? '<p class="note"><b>This PDF holds more than one account.</b> Only the first one was read.</p>' : '',
     unread ? `<p class="warn">${plural(unread, 'line')} could not be read and ${unread === 1 ? 'was' : 'were'} left out.</p>` : '',
   ].join('');

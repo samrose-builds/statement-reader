@@ -15,7 +15,7 @@ export const inWords = (p) => (p.often === 'Unclear' ? usd(p.each) : `${usd(p.ea
 // ok is true, false, or null when there is nothing to compare. view names the lines that prove it.
 export function checkDeal(app, result, statements) {
   const findings = [], add = (f) => findings.push({ ask: null, view: null, ...f });
-  const { positions, checks, monthly, monthlyMost, breaks, gap, missing, unread } = result;
+  const { positions, checks, monthly, monthlyMost, breaks, gap, missing, unread, hasBalance, totalsOff } = result;
 
   const live = positions.filter((p) => p.active), names = live.map((p) => `${tidy(p.name)} (${inWords(p)})`);
   const told = app.funders?.map(plain) ?? [];
@@ -53,11 +53,11 @@ export function checkDeal(app, result, statements) {
 
   // A missing month breaks the chain of balances by itself, so it isn't reported twice.
   const altered = breaks.filter((r) => !missing.some((m) => r.day.slice(0, 7) > m && r === breaks.find((b) => b.day.slice(0, 7) > m)));
-  const wrong = altered.length || (gap && !breaks.length);
+  const wrong = altered.length || (gap && !breaks.length) || totalsOff;
   add({
-    id: 'balances', about: 'Statement balances', says: '', ok: !wrong && !unread,
-    shows: altered.length ? `${altered.length} ${altered.length > 1 ? "don't" : "doesn't"} add up` : wrong ? "The lines don't reach the ending balance" : unread ? `${unread} lines could not be read` : 'Add up', view: altered.length ? 'ring' : null,
-    ask: wrong ? 'Some balances on the statements don\'t add up. Can the merchant download fresh copies from the bank, or connect the account?' : null,
+    id: 'balances', about: 'Statement balances', says: '', ok: wrong || unread ? false : hasBalance ? true : null,
+    shows: altered.length ? `${altered.length} ${altered.length > 1 ? "don't" : "doesn't"} add up` : wrong ? "The lines don't match the printed totals" : unread ? `${unread} lines could not be read` : hasBalance ? 'Add up' : "Can't be checked, none are printed", view: altered.length ? 'ring' : null,
+    ask: wrong ? 'Some balances on the statements don\'t add up. Can the merchant download fresh copies from the bank, or connect the account?' : unread ? 'Some lines on the statements could not be read. Can you send the original PDFs from the bank?' : null,
   });
 
   add({ id: 'signature', about: 'Signature', says: app.signed ? 'Signed' : 'Not found', shows: '', ok: app.signed, ask: app.signed ? null : 'The application isn\'t signed. Can you send a signed copy?' });

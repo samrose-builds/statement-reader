@@ -8,20 +8,44 @@ export const total = (rows) => rows.reduce((sum, r) => sum + r.amount, 0);
 export function join(files) {
   const unique = [...new Map(files.filter((f) => f.rows.length).map((f) => [JSON.stringify(f.rows), f])).values()].map(inOrder);
   unique.sort((a, b) => (a.rows[0].day < b.rows[0].day ? -1 : 1));
-  if (unique.some((f, i) => i && f.rows[0].day < unique[i - 1].rows.at(-1).day)) throw new Error('These files cover the same dates, so they may be different accounts. Open one account at a time.');
-  return { rows: unique.flatMap((f) => f.rows), unread: files.reduce((n, f) => n + f.unread, 0), opening: unique[0]?.opening ?? null, closing: unique.at(-1)?.closing ?? null, more: files.some((f) => f.more) };
+  for (let i = 1; i < unique.length; ) {
+    const before = unique[i - 1].rows, end = before.at(-1).day;
+    if (unique[i].rows[0].day < end) throw new Error('These files cover the same dates, so they may be different accounts. Open one account at a time.');
+    // Exports often share their first or last day. Lines on it that match exactly are the same line.
+    const seen = before.filter((r) => r.day === end).map(key);
+    unique[i].rows = unique[i].rows.filter((r) => { const at = r.day === end ? seen.indexOf(key(r)) : -1; if (at >= 0) seen.splice(at, 1); return at < 0; });
+    if (unique[i].rows.length) i++; else unique.splice(i, 1);
+  }
+  return {
+    rows: unique.flatMap((f) => f.rows), unread: files.reduce((n, f) => n + f.unread, 0), totalsOff: files.reduce((n, f) => n + (f.totalsOff ?? 0), 0),
+    opening: unique[0]?.opening ?? null, closing: unique.at(-1)?.closing ?? null, more: files.some((f) => f.more),
+  };
 }
+const key = (r) => [r.day, r.desc, r.amount, r.worked ? '' : r.balance].join('|');
 
 function inOrder(file) {
   const { rows, opening = null, closing = null } = file;
   // With no balance on each line, work it out from the opening balance, day by day.
-  if (rows[0].balance === null && opening !== null) {
+  if (opening !== null && rows.every((r) => r.balance === null)) {
     let balance = opening;
     return { ...file, opening, closing, rows: rows.toSorted((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).map((r) => ({ ...r, balance: (balance += r.amount), worked: true })) };
   }
   const reversed = [...rows].reverse();
   const newestFirst = rows[0].day === rows.at(-1).day ? findBreaks(reversed).length < findBreaks(rows).length : rows[0].day > rows.at(-1).day;
-  return { ...file, opening, closing, rows: newestFirst ? reversed : rows };
+  return { ...file, opening, closing, rows: fill(newestFirst ? reversed : rows, opening) };
+}
+
+// When only some lines print a balance, the ones between are worked out from their neighbors.
+function fill(rows, opening) {
+  if (rows.every((r) => r.balance !== null) || rows.every((r) => r.balance === null)) return rows;
+  const out = rows.map((r) => ({ ...r }));
+  const first = out.findIndex((r) => r.balance !== null);
+  let balance = opening ?? out[first].balance - total(out.slice(0, first + 1));
+  for (const r of out) {
+    if (r.balance === null) Object.assign(r, { balance: balance + r.amount, between: true });
+    balance = r.balance;
+  }
+  return out;
 }
 
 export function prepare(file) {
@@ -29,7 +53,7 @@ export function prepare(file) {
   const { rows, unread, opening, closing } = inOrder(file);
   const sorted = rows.map((r) => ({ ...r, kind: classify(r.desc, r.amount) }));
   markRepeats(sorted);
-  return { unread, opening, closing, more: Boolean(file.more), rows: sorted };
+  return { unread, opening, closing, more: Boolean(file.more), totalsOff: file.totalsOff ?? 0, rows: sorted };
 }
 
 // Each balance should equal the one before it plus the transaction. If not, a line was changed or is missing.
@@ -123,7 +147,7 @@ const isWhole = (month, first, last) => {
   return !(first.startsWith(month) && Number(first.slice(8)) > 5) && !(last.startsWith(month) && Number(last.slice(8)) < end - 4);
 };
 
-export function analyze({ rows, unread, opening = null, closing = null, more = false }) {
+export function analyze({ rows, unread, opening = null, closing = null, more = false, totalsOff = 0 }) {
   const days = dailyBalances(rows);
   const months = [...new Set(days.map((d) => d.day.slice(0, 7)))].map((month) => ({
     month, ...summarize(rows.filter((r) => r.day.startsWith(month)), days.filter((d) => d.day.startsWith(month))),
@@ -138,7 +162,7 @@ export function analyze({ rows, unread, opening = null, closing = null, more = f
   const taken = positions.reduce((sum, p) => sum + p.monthly, 0);
   const last = rows.at(-1).balance;
   return {
-    rows, unread, opening, more, days, months, breaks: findBreaks(rows, opening), hasBalance: rows.every((r) => r.balance !== null), worked: rows.some((r) => r.worked),
+    rows, unread, opening, more, totalsOff, days, months, breaks: findBreaks(rows, opening), hasBalance: rows.every((r) => r.balance !== null), worked: rows.some((r) => r.worked),
     // How far the lines are from the ending balance the statement prints.
     gap: closing === null || last === null ? 0 : closing - last,
     missing,
