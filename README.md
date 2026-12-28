@@ -2,7 +2,9 @@
 
 Reads a business bank statement and works out what a lender needs to know: how much of the money coming in is really sales, which cash advances are already being paid, and whether the file was changed.
 
-![The worksheet beside a sample statement, with deposits waiting for a decision](screenshot.png)
+![A sample statement marked with highlighter colors, and a changed balance circled in red](screenshot.png)
+
+The page marks up the statement like a person with highlighters would: orange for borrowed money, blue for transfers and refunds, pink for advance payments, yellow for deposits someone still has to decide on.
 
 ## What it does
 

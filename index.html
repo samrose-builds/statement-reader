@@ -1,15 +1,19 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bank statement reader</title>
-<meta name="claude:search" content="A bank statement worksheet for business lending. It opens a CSV or PDF, subtracts loans and transfers from deposits to get real sales, lists cash advances already being paid, and checks that the balances add up. Click a line to see its transactions, or change how a deposit is counted. Opens with a made-up cafe, on green-banded ledger paper.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
+<meta name="claude:search" content="Marks up a business bank statement the way a lender would with highlighters: borrowed money, transfers, advance payments and unclear deposits each get a color. Works out real sales beside it and circles any balance that doesn't add up. Opens CSV and PDF statements. Starts with a made-up cafe.">
 <link rel="stylesheet" href="styles.css">
 </head><body>
-<header><h1>Bank statement reader</h1><p id="who" role="status"></p><label class="file act main"><input type="file" id="file" accept=".csv,.pdf,text/csv,application/pdf">Open a statement</label><button class="act" id="edited">Try a tampered file</button></header>
-<main><aside id="sheet" aria-label="Worksheet"></aside>
-<section aria-label="Statement"><figure><figcaption>Balance at the end of each day</figcaption><svg id="chart" role="img" aria-label="Daily balance over the statement period"></svg></figure>
-<div class="bar"><h2 id="rt"></h2><p id="rs"></p><button class="act" id="all" hidden>Show all</button></div>
-<table id="rows"><thead><tr><th>Date</th><th>Description</th><th>Counted as</th><th>Amount</th><th>Balance</th></tr></thead><tbody></tbody></table>
-<p class="note">Reads CSV exports and text PDFs. Files stay in your browser. Deposits that aren't clearly sales are left out until you decide, and you can change how any deposit is counted.</p></section></main>
+<aside>
+<h1>Bank statement reader</h1>
+<p id="who" role="status"></p>
+<p class="open"><label class="file"><input type="file" id="file" accept=".csv,.pdf,text/csv,application/pdf">Open a statement...</label> <button id="edited" class="link">Try a tampered one</button></p>
+<div id="sheet"></div>
+<p class="note">Opens CSV exports and text PDFs. Your file stays in your browser.</p>
+</aside>
+<main>
+<p class="bar" id="bar"><b id="rt"></b> <span id="rs"></span> <button id="all" class="link">Show the whole statement</button></p>
+<div id="pages"></div>
+</main>
 <script type="module" src="src/app.js"></script>
 </body></html>
