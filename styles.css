@@ -24,7 +24,7 @@ aside table{width:100%;border-collapse:collapse}aside th,aside td{text-align:rig
 .page footer{margin-top:14px;font-size:11px;color:var(--soft);text-align:center}
 .page table{width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.35}
 .page th{font-size:11px;text-align:right;border-bottom:1px solid var(--ink);padding:0 0 4px 12px;vertical-align:bottom}.page td{padding:2.5px 0 2.5px 12px;text-align:right;white-space:nowrap;vertical-align:top}
-.page tr>:nth-child(-n+2){text-align:left}.page tr>:first-child{padding-left:0;width:46px}.page td:nth-child(2){white-space:normal}
+.page tr>:nth-child(-n+2){text-align:left}.page tr>:first-child{padding-left:0;width:46px}.page td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
 .page tr>:last-child{text-align:left;width:186px;padding-left:24px;white-space:normal;color:var(--soft)}
 select{border:0;background:transparent;padding:0;margin-left:-4px;font-size:12px}select:hover{text-decoration:underline}option{background:#fff;color:var(--ink)}select.changed,select.todo{font-weight:700;color:var(--ink)}
 .tip{font-size:12px;line-height:1.35;padding-bottom:7px;color:var(--ink)}.use{display:block;font-size:12px;padding:2px 8px;margin-top:4px}
