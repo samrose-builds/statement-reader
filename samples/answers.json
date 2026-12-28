@@ -10,11 +10,8 @@
    "cost",
    "cost",
    "nsf",
+   "sale",
    "cost",
-   "nsf",
-   "sale",
-   "nsf",
-   "sale",
    "nsf",
    "sale",
    "sale",
@@ -23,24 +20,24 @@
    "sale",
    "cost",
    "funding",
-   "cost",
-   "sale",
-   "advance",
-   "sale",
-   "advance",
-   "sale",
-   "advance",
-   "sale",
-   "sale",
-   "advance",
    "sale",
    "advance",
    "cost",
-   "cost",
-   "sale",
-   "cost",
    "sale",
    "advance",
+   "sale",
+   "advance",
+   "sale",
+   "sale",
+   "advance",
+   "sale",
+   "advance",
+   "cost",
+   "cost",
+   "sale",
+   "sale",
+   "advance",
+   "cost",
    "sale",
    "advance",
    "sale",
@@ -87,8 +84,6 @@
    "sale",
    "advance",
    "sale",
-   "advance",
-   "sale",
    "sale",
    "advance",
    "funding",
@@ -126,9 +121,9 @@
    "cost",
    "advance",
    "cost",
-   "cost",
    "sale",
    "advance",
+   "cost",
    "sale",
    "advance",
    "sale",
@@ -151,8 +146,6 @@
    "sale",
    "advance",
    "sale",
-   "sale",
-   "advance",
    "cost",
    "sale",
    "advance",
@@ -183,28 +176,25 @@
    "sale",
    "sale",
    "advance",
-   "sale",
-   "advance",
    "cost",
    "advance",
    "cost",
-   "nsf",
    "sale",
    "advance"
   ],
   "months": {
    "2026-09": {
-    "deposits": 5552240
+    "deposits": 5549135
    },
    "2026-10": {
-    "deposits": 4992167
+    "deposits": 4961681
    },
    "2026-11": {
-    "deposits": 3978228
+    "deposits": 3972842
    }
   },
-  "average": 999959.5934065934,
-  "below_zero": 9
+  "average": 1132076.4945054946,
+  "below_zero": 6
  },
  "shop": {
   "kinds": [

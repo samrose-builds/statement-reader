@@ -6,15 +6,19 @@
 </head><body>
 <aside>
 <h1>Bank statement reader</h1>
+<p>Checks a funding application against the bank statements.</p>
 <p id="who" role="status"></p>
-<p class="open"><label class="file"><input type="file" id="file" multiple accept=".csv,.pdf,text/csv,application/pdf">Open statements...</label></p>
-<p class="samples">Or try a sample: <button id="edited" class="link">tampered</button> <button id="pdf" class="link">PDF</button></p>
+<p class="open"><label class="file"><input type="file" id="file" multiple accept=".csv,.pdf,.eml,text/csv,application/pdf,message/rfc822">Open files...</label></p>
+<p class="samples">Or try a sample: <button id="deal" class="link">deal email</button> <button id="plain" class="link">statement</button> <button id="edited" class="link">tampered</button></p>
 <div id="sheet"></div>
-<p class="note">Opens CSV exports and PDF statements. Pick several months at once if you have them. Your files stay in your browser.</p>
+<p class="note">Opens a saved broker email (.eml), or an application and statements together. Statements can be PDF or CSV. Your files stay in your browser.</p>
 </aside>
 <main>
-<p class="bar" id="bar"><b id="rt"></b> <span id="rs"></span> <button id="all" class="link">Show the whole statement</button></p>
-<p class="bar" id="undo" hidden><span></span> <button id="back" class="link">Undo</button></p>
+<div id="top">
+<p class="tools"><button id="sums" class="link">Back to the sums</button> <label for="find">Find a line</label> <input id="find" type="search" autocomplete="off"></p>
+<p id="bar" hidden><b id="rt" tabindex="-1"></b> <span id="rs"></span> <button id="all" class="link">Show the whole statement</button></p>
+<p id="undo" hidden><span></span> <button id="back" class="link">Undo</button></p>
+</div>
 <div id="pages"></div>
 </main>
 <script type="module" src="src/app.js"></script>

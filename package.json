@@ -1,7 +1,7 @@
 {
   "name": "statement-reader",
   "version": "1.0.0",
-  "description": "Reads business bank statements and works out real sales, existing cash advances and signs of tampering",
+  "description": "Checks a funding application against the bank statements that came with it",
   "type": "module",
   "private": true,
   "license": "MIT",

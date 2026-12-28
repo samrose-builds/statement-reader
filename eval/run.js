@@ -1,6 +1,6 @@
 // Scores the rules, and the rules plus Claude, on labeled deposits.
 // Usage: node eval/run.js [set] [model]. deposits.json was used to improve the rules, so quote
-// the score from holdout.json, which was written afterwards and run without further changes. Needs Claude Code installed and signed in.
+// the score from holdout.json, which was written after the first version of the rules. Needs Claude Code installed and signed in.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { classify } from '../src/classify.js';
 import { suggest } from '../src/claude.js';

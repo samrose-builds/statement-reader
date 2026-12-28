@@ -3,9 +3,9 @@
  "model": "sonnet",
  "deposits": 60,
  "clear": 50,
- "sentToClaude": 40,
+ "sentToClaude": 36,
  "rules": {
-  "sorted": 20,
+  "sorted": 24,
   "wrong": 0,
   "falseSales": 0
  },

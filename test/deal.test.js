@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { readApplication } from '../src/application.js';
+import { checkDeal, dealRecord, draftReply } from '../src/deal.js';
+import { readEmail } from '../src/eml.js';
+import { readPDF } from '../src/pdf.js';
+import { analyze, join, prepare } from '../src/statement.js';
+
+const file = (name) => new URL(`../samples/deals/${name}`, import.meta.url);
+const answers = JSON.parse(readFileSync(file('answers.json')));
+
+async function open(name) {
+  const email = readEmail(new Uint8Array(readFileSync(file(`${name}.eml`))));
+  const parts = await Promise.all(email.files.map(async (f) => ({ name: f.name, ...(await readPDF(pdfjs, f.data)) })));
+  const { application } = parts.find((p) => p.application), statements = parts.filter((p) => p.rows?.length);
+  const result = analyze(prepare(join(statements)));
+  return { email, application, result, findings: checkDeal(application, result, statements) };
+}
+
+for (const [name, expected] of Object.entries(answers)) {
+  test(`${name}: finds ${expected.join(', ') || 'nothing wrong'}`, async () => {
+    const { findings } = await open(name);
+    assert.deepEqual(findings.filter((f) => f.ok === false).map((f) => f.id).sort(), expected);
+    // Everything that is wrong comes with a question for the broker.
+    for (const f of findings) assert.equal(Boolean(f.ask), f.ok === false, f.id);
+  });
+}
+
+test('the sample deal reads the email, the application and the numbers', async () => {
+  const { email, application, result, findings } = await open('harbor-street-cafe');
+  assert.deepEqual([email.from, email.files.length], ['Priya Nair', 4]);
+  assert.match(email.text, /three months/);
+  assert.deepEqual(application, { name: 'Harbor Street Cafe LLC', dba: 'Harbor Street Cafe', state: 'GA', owner: 'Dana Whitlock', monthly: 6200000, requested: 2500000, funders: [], unnamed: false, signed: false });
+  assert.deepEqual(result.positions.map((p) => [p.often, p.each]), [['Every weekday', 18900], ['Weekly', 61500]]);
+  const reply = draftReply(application, findings, email.from);
+  assert.match(reply, /^Hi Priya,/);
+  assert.match(reply, /\$189 every weekday to Northpeak Capital and \$615 weekly to Swiftwell Funding/);
+});
+
+test('private identity fields never leave the reader', async () => {
+  const { application, result, findings } = await open('harbor-street-cafe');
+  const record = JSON.stringify([application, dealRecord(application, findings, result, null)]);
+  assert.doesNotMatch(record, /000-00|01\/01\/1980|00-0000000/);
+});
+
+test('a field that is missing is reported as missing, not guessed', () => {
+  const got = readApplication(['Legal business name: Juniper Lane LLC State: TX', 'Gross annual sales: $1,200,000', 'SSN: 000-00-0000']);
+  assert.deepEqual([got.monthly, got.funders, got.requested, got.signed], [10000000, null, null, false]);
+  assert.equal(readApplication(['Hello there', 'State: TX']), null);
+});
+
+test('emails with encoded names and text are read', () => {
+  const raw = ['From: =?utf-8?B?Sm9zw6k=?= <j@example.com>', 'Subject: =?utf-8?Q?New_deal=21?=', 'Content-Type: multipart/mixed; boundary="x"', '', '--x', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: quoted-printable', '', 'Caf=C3=A9 deal=', ' attached', '--x', 'Content-Type: application/pdf; name="a b.pdf"', 'Content-Transfer-Encoding: base64', '', 'JVBERg==', '--x--', ''].join('\r\n');
+  const got = readEmail(new TextEncoder().encode(raw));
+  assert.deepEqual([got.from, got.subject, got.text, got.files[0].name, new TextDecoder().decode(got.files[0].data)], ['José', 'New deal!', 'Café deal attached', 'a b.pdf', '%PDF']);
+});
+
+test('forwarded emails, encoded file names and HTML-only text are read', () => {
+  const raw = ['From: a', 'Content-Type: multipart/mixed; boundary=x', '', '--x', 'Content-Type: text/html', '', '<p>Hello<br>there</p>', '--x', 'Content-Type: message/rfc822', '', 'From: b', 'Content-Type: application/pdf; name=inside.pdf', '', 'PDF', '--x', 'Content-Type: application/pdf', "Content-Disposition: attachment; filename*=UTF-8\'\'May%20statement.pdf", '', 'PDF', '--x--'].join('\r\n');
+  const got = readEmail(new TextEncoder().encode(raw));
+  assert.deepEqual([got.text, got.files.map((f) => f.name)], ['Hello\nthere', ['inside.pdf', 'May statement.pdf']]);
+});
+
+test('an application that says yes to advances without naming them is quoted correctly', async () => {
+  const { result } = await open('clean');
+  const app = readApplication(['Legal business name: X LLC\tState: California', 'Average monthly sales: $38,000', 'Current advances: Yes\tWith whom: ']);
+  const by = Object.fromEntries(checkDeal(app, result, [{ name: 'a.csv' }]).map((f) => [f.id, f]));
+  assert.equal(by.advances.says, 'Yes, but not who');
+  assert.match(by.advances.ask, /says there are current advances but not who/);
+  assert.deepEqual([by.months.ok, by.name.ok], [false, null]);
+});
+
+test('three statements that run from mid-month to mid-month count as three', () => {
+  const rows = Array.from({ length: 46 }, (_, i) => ({ day: new Date(Date.UTC(2026, 7, 10 + i * 2)).toISOString().slice(0, 10), desc: 'SQUARE INC DEPOSIT', amount: 100000, balance: null }));
+  const app = { name: 'X', funders: [], monthly: 1500000, state: 'TX', signed: true };
+  assert.equal(checkDeal(app, analyze(prepare({ rows, unread: 0 })), []).find((f) => f.id === 'months').ok, true);
+});

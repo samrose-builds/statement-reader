@@ -2,6 +2,7 @@
 // Two layouts: a running balance on every line (one signed Amount column, or separate deposit and
 // withdrawal columns), or separate sections for deposits and withdrawals with no balance per line.
 // Scanned statements have no text to read.
+import { readApplication } from './application.js';
 import { makeDay, toCents } from './csv.js';
 
 const MONEY = /^[-+]?\s?\(?\$?\s?-?[\d,]*\d\.\d{2}\)?-?$/;
@@ -119,10 +120,17 @@ export function readPages(pages) {
   return { rows, unread, opening, closing };
 }
 
+// Returns an application, or a statement's transactions with the text from the top of its first page.
 export async function readPDF(pdfjs, data) {
-  const doc = await pdfjs.getDocument({ data, verbosity: 0 }).promise;
+  let doc;
+  try { doc = await pdfjs.getDocument({ data, verbosity: 0 }).promise; } catch (error) {
+    throw new Error(error.name === 'PasswordException' ? 'This PDF needs a password. Save a copy without one and open that.' : "This file isn't a PDF that can be read.");
+  }
   const pages = [];
   for (let n = 1; n <= doc.numPages; n++) pages.push((await (await doc.getPage(n)).getTextContent()).items);
   if (!pages.some((p) => p.some((i) => i.str.trim()))) throw new Error('This PDF is a scan, so there is no text to read. Try the CSV export from the bank.');
-  return readPages(pages);
+  const lines = pages.map((items) => toLines(items).map((l) => l.words.map((w, i) => (i ? (w.left - l.words[i - 1].right > 9 ? '\t' : ' ') : '') + w.text).join('')));
+  const statement = readPages(pages);
+  const application = statement.rows.length ? null : readApplication(lines.flat());
+  return application ? { application } : { ...statement, top: lines[0].slice(0, 25).join('\n') };
 }

@@ -46,7 +46,7 @@ test('unsure deposits never count as sales', () => {
 });
 
 test('finds both advances and how often they are paid', () => {
-  assert.deepEqual(cafe().advances.map((a) => [a.name, a.often]), [['NORTHPEAK CAPITAL', 'Every weekday'], ['SWIFTWELL FUNDING', 'Weekly']]);
+  assert.deepEqual(cafe().positions.map((a) => [a.name, a.often]), [['NORTHPEAK CAPITAL', 'Every weekday'], ['SWIFTWELL FUNDING', 'Weekly']]);
 });
 
 test('one changed deposit is caught, and an untouched file is clean', () => {
@@ -102,7 +102,7 @@ test('a PDF row with its date and description joined is still read', () => {
 });
 
 test('every source file parses', async () => {
-  for (const f of ['app', 'classify', 'claude', 'csv', 'pdf', 'statement']) {
+  for (const f of ['app', 'application', 'classify', 'claude', 'csv', 'deal', 'eml', 'pdf', 'statement']) {
     execFileSync(process.execPath, ['--check', fileURLToPath(new URL(`../src/${f}.js`, import.meta.url))]);
   }
 });
@@ -196,4 +196,18 @@ test('checks listed under "Date paid" are read, and a second account is left out
   const both = readPages([[period, ...account(690, '100.00', '150.00'), ...account(600, '900.00', '950.00')]]);
   assert.deepEqual([both.rows.length, both.opening, both.closing, both.more], [1, 10000, 15000, true]);
   assert.equal(analyze(prepare(both)).breaks.length, 0);
+});
+
+test('steady payments to an unknown name are marked for checking, everyday ones are not', () => {
+  const lines = (desc, dollars) => Array.from({ length: 12 }, (_, i) => ({ day: `2026-09-${String(i * 2 + 1).padStart(2, '0')}`, desc, amount: -dollars * 100, balance: null }));
+  const kinds = (desc, dollars) => [...new Set(prepare({ rows: lines(desc, dollars), unread: 0 }).rows.map((r) => r.kind))];
+  assert.deepEqual(kinds('ORIG CO NAME:ZORBLAT LLC ID:1', 189), ['check']);
+  for (const [desc, dollars] of [['CARD PURCHASE PARKING CO', 60], ['ONLINE TRANSFER TO SAV 11', 100], ['ZORBLAT POSTAGE', 9]]) assert.deepEqual(kinds(desc, dollars), ['cost'], desc);
+});
+
+test('money lines are named by what happened, not only by who', () => {
+  assert.equal(classify('ACH RETURN NORTHPEAK CAPITAL', 100), 'missed');
+  assert.equal(classify('ACH DEBIT ONDECK', -100), 'advance');
+  assert.equal(classify('TOYOTA AUTO LOAN PMT', -100), 'debt');
+  assert.equal(classify('WORLDPAY COMB DEP', 100), 'sale');
 });

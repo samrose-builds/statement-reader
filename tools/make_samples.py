@@ -11,6 +11,8 @@ from reportlab.pdfgen import canvas
 
 OUT = Path(__file__).resolve().parent.parent / "samples"
 D = dt.date
+# Banks post nothing on weekends or these holidays, so whatever falls on one posts the next business day.
+HOLIDAYS = {D(2026, 9, 7), D(2026, 10, 12), D(2026, 11, 11), D(2026, 11, 26)}
 
 
 def cafe():
@@ -34,27 +36,33 @@ def cafe():
             D(2026, 11, 5): ("EQUIPMENT PURCHASE ESPRESSO CO", -640_000, "cost"),
             D(2026, 11, 10): ("BAYLINE FOODS REFUND", 32_000, "notsale"),
             D(2026, 11, 17): ("IRS TREAS 310 CREDIT", 48_800, "notsale")}
-    day = D(2026, 9, 1)
+    day, waiting, takings = D(2026, 9, 1), [], 0
     while day <= D(2026, 11, 30):
-        start, w = len(rows), day.weekday()
-        if w < 5:
-            add(day, "SQUARE INC DEPOSIT", sum(rng.randint(88_000, 146_000) for _ in range(3 if w == 0 else 1)), "sale")
+        w = day.weekday()
+        takings += rng.randint(92_000, 138_000)
+        if w == 2:
+            waiting.append(("DOORDASH INC PAYOUT", rng.randint(41_000, 79_000), "sale"))
+        if day.day in bills:
+            waiting.append((bills[day.day][0], -bills[day.day][1], "cost"))
+        if day in once:
+            waiting.append(once[day])
+        if w < 5 and day not in HOLIDAYS:
+            start = len(rows)
+            add(day, "SQUARE INC DEPOSIT", takings, "sale")
+            takings = 0
             if day >= D(2026, 9, 14):
                 add(day, "NORTHPEAK CAPITAL ACH DAILY", -18_900, "advance")
-        if w == 2:
-            add(day, "DOORDASH INC PAYOUT", rng.randint(41_000, 79_000), "sale")
-        if w == 4:
-            add(day, "BAYLINE FOODS WHOLESALE", -rng.randint(345_000, 435_000), "cost")
-            if day >= D(2026, 10, 16):
-                add(day, "SWIFTWELL FUNDING WEEKLY ACH", -61_500, "advance")
-            if day.isocalendar()[1] % 2 == 0:
-                add(day, "GUSTO PAYROLL", -rng.randint(780_000, 880_000), "cost")
-        if day.day in bills:
-            add(day, bills[day.day][0], -bills[day.day][1], "cost")
-        if day in once:
-            add(day, *once[day])
-        if bal < 0 and len(rows) > start:
-            add(day, "NSF RETURNED ITEM FEE", -3_500, "nsf")
+            if w == 4:
+                add(day, "BAYLINE FOODS WHOLESALE", -rng.randint(345_000, 435_000), "cost")
+                if day >= D(2026, 10, 16):
+                    add(day, "SWIFTWELL FUNDING WEEKLY ACH", -61_500, "advance")
+                if day.isocalendar()[1] % 2 == 0:
+                    add(day, "GUSTO PAYROLL", -rng.randint(780_000, 880_000), "cost")
+            for item in waiting:
+                add(day, *item)
+            waiting = []
+            if bal < 0 and len(rows) > start:
+                add(day, "OVERDRAFT ITEM FEE", -3_500, "nsf")
         day += dt.timedelta(1)
     return rows
 
@@ -154,15 +162,16 @@ def answers(rows):
     return dict(kinds=[r["kind"] for r in rows], months=months, average=sum(days) / len(days), below_zero=sum(d < 0 for d in days))
 
 
-OUT.mkdir(exist_ok=True)
-a, b = cafe(), shop()
-write_csv(a, "cafe.csv")
-tampered = [dict(r) for r in a]
-[r for r in tampered if r["desc"].startswith("SQUARE")][19]["amount"] += 200_000
-write_csv(tampered, "cafe-tampered.csv")
-write_pdf(a, "cafe-one-column.pdf", "Harbor Street Cafe LLC", False)
-write_pdf(a, "cafe-two-column.pdf", "Harbor Street Cafe LLC", True)
-write_sections(shop(), "shop-in-sections.pdf", "Juniper Lane Shop LLC")
-write_csv(b, "shop.csv"); write_pdf(b, "shop-over-new-year.pdf", "Juniper Lane Goods LLC", True)
-json.dump(dict(cafe=answers(a), shop=answers(b)), open(OUT / "answers.json", "w"), indent=1)
-print(len(a), "cafe lines;", {k: sum(r["kind"] == k for r in a) for k in sorted({r["kind"] for r in a})}, answers(a)["below_zero"], "days below zero")
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    a, b = cafe(), shop()
+    write_csv(a, "cafe.csv")
+    tampered = [dict(r) for r in a]
+    [r for r in tampered if r["desc"].startswith("SQUARE")][19]["amount"] += 200_000
+    write_csv(tampered, "cafe-tampered.csv")
+    write_pdf(a, "cafe-one-column.pdf", "Harbor Street Cafe LLC", False)
+    write_pdf(a, "cafe-two-column.pdf", "Harbor Street Cafe LLC", True)
+    write_sections(shop(), "shop-in-sections.pdf", "Juniper Lane Shop LLC")
+    write_csv(b, "shop.csv"); write_pdf(b, "shop-over-new-year.pdf", "Juniper Lane Goods LLC", True)
+    json.dump(dict(cafe=answers(a), shop=answers(b)), open(OUT / "answers.json", "w"), indent=1)
+    print(len(a), "cafe lines;", {k: sum(r["kind"] == k for r in a) for k in sorted({r["kind"] for r in a})}, answers(a)["below_zero"], "days below zero")

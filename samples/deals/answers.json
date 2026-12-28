@@ -1,0 +1,37 @@
+{
+ "harbor-street-cafe": [
+  "advances",
+  "sales",
+  "signature"
+ ],
+ "clean": [],
+ "one-advance-left-out": [
+  "advances"
+ ],
+ "missing-month": [
+  "months"
+ ],
+ "california": [
+  "months"
+ ],
+ "changed-deposit": [
+  "balances"
+ ],
+ "unknown-funder": [
+  "advances"
+ ],
+ "hidden-instruction": [
+  "advances"
+ ],
+ "someone-elses-statements": [
+  "name"
+ ],
+ "advances-left-blank": [
+  "advances"
+ ],
+ "two-problems": [
+  "balances",
+  "sales"
+ ],
+ "slightly-high-sales": []
+}
