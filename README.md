@@ -17,7 +17,7 @@ A broker emails a funding application with bank statements attached. This opens 
 
 Each answer about advances, sales or balances opens the lines behind it.
 
-The statement itself is marked up the way a person with highlighters would do it: orange for funding deposits, blue for transfers and refunds, pink for advance payments, yellow for anything that needs a decision.
+The Statement tab shows every line, tinted by kind: orange for funding deposits, blue for transfers and refunds, pink for advance payments, yellow for anything that needs a decision. Click any number in the summary to see the lines behind it.
 
 ## Who decides what
 

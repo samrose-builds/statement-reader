@@ -1,4 +1,4 @@
-// The page: the sums on the left, and on the right the statement itself, marked with a highlighter color for each kind of money.
+// The page: a summary on the left, and on the right either the deal check or the statement, tinted by kind of money.
 import { readCSV } from './csv.js';
 import { checkDeal, dealRecord, draftReply, inWords } from './deal.js';
 import { readEmail } from './eml.js';
@@ -17,7 +17,7 @@ const PAID_CHOICES = ['advance', 'debt', 'cost'];
 const CHOICES = ['sale', 'funding', 'notsale', 'unsure'];
 
 let statement, result, views, owner, suggestions = {}, current = 'all', undo = null, find = '', place = null, ring = -1;
-let deal = null, findings = [], reply = null;
+let deal = null, findings = [], reply = null, tab = 'deal';
 
 function buildViews() {
   const { all, rows, positions, checks, months } = result;
@@ -40,9 +40,10 @@ function buildViews() {
   };
 }
 
-// The pen color doubles as the key: the same mark is on the sum and on the lines it came from.
+// The same tint marks a sum and the lines it came from.
 const PENS = { funding: 'funding', notsale: 'notsale', missed: 'advance', unsure: 'unsure', advance: 'advance', check: 'unsure' };
 const pen = (kind, text) => (PENS[kind] ? `<mark class="${PENS[kind]}">${text}</mark>` : text);
+const key = (kind, text) => `<i class="key ${PENS[kind]}"></i>${text}`;
 const line = (view, label, value, style = '') =>
   `<button class="l ${style}" data-v="${view}" aria-pressed="${current === view}"><span>${label}</span><span>${value}</span></button>`;
 const fact = (label, value, style = '') => `<div class="l ${style}"><span>${label}</span><span>${value}</span></div>`;
@@ -57,24 +58,24 @@ function drawSums() {
     totalsOff ? `<p class="warn">${totalsOff === 1 ? 'A section\'s lines don\'t' : `${totalsOff} sections\' lines don\'t`} match the total printed under ${totalsOff === 1 ? 'it' : 'them'}. Something was changed, or lines are missing.</p>` : '',
     '<h2>Sales</h2>',
     line('deposits', 'All deposits', usd(total(all.deposits))),
-    line('funding', pen('funding', 'Funding deposits'), usd(-total(all.funding))),
-    line('notsale', pen('notsale', 'Transfers and refunds'), usd(-total(all.notsale) - total(all.missed))),
-    all.unsure.length ? line('unsure', pen('unsure', `${plural(all.unsure.length, 'deposit')} to decide`), usd(-total(all.unsure))) : '',
+    line('funding', key('funding', 'Funding deposits'), usd(-total(all.funding))),
+    line('notsale', key('notsale', 'Transfers and refunds'), usd(-total(all.notsale) - total(all.missed))),
+    all.unsure.length ? line('unsure', key('unsure', `${plural(all.unsure.length, 'deposit')} to decide`), usd(-total(all.unsure))) : '',
     line('sale', 'True revenue', usd(sales), 'total'),
     fact('A month, on average', usd(monthly), 'soft'),
-    all.unsure.length ? fact('If every yellow deposit is a sale', usd(monthlyMost), 'soft') : '',
+    all.unsure.length ? fact('If all undecided count', usd(monthlyMost), 'soft') : '',
     missing.length ? `<p class="warn">${missing.map((m) => date(`${m}-15`, { month: 'long', year: 'numeric' })).join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing.</p>` : '',
-    total(all.unsure) > sales ? '<p class="note tight">Too low until you sort the yellow deposits. <button class="link" data-v="unsure">Sort them</button></p>' : '',
+    total(all.unsure) > sales ? '<p class="note tight">Too low until you sort the undecided deposits. <button class="link" data-v="unsure">Sort them</button></p>' : '',
     `<h2>By month</h2><table><tr><th></th><th>Revenue</th><th>Deposits</th>${hasBalance ? '<th>Avg. balance</th>' : ''}</tr>`,
     ...months.map((m) => `<tr><td><button class="link" data-m="${m.month}">${date(`${m.month}-15`, { month: 'short', year: 'numeric' })}</button></td><td><button class="link" data-v="${m.month}" aria-pressed="${current === m.month}">${usd(total(m.sales))}</button></td><td>${m.deposits.length}</td>${hasBalance ? `<td>${usd(m.average)}</td>` : ''}</tr>`),
     '</table>',
     '<h2>Existing positions</h2>',
     ...(positions.length || checks.length ? [] : [fact('None found', '', 'soft')]),
-    ...positions.map((a, i) => line(`advance${i}`, `${pen('advance', esc(tidy(a.name)))}<br><small>${inWords(a)}${a.active ? '' : ', stopped'}${a.funded.length ? `, funded ${date(a.funded.at(-1).day, { month: 'short', day: 'numeric' })}` : ''}</small>`, usd(a.paid))),
-    ...checks.map((a, i) => line(`check${i}`, `${pen('check', `${esc(tidy(a.name))}?`)}<br><small>${inWords(a)}. Is this an advance?</small>`, usd(a.paid))),
-    positions.length ? line('paid', `Holdback now<br><small>about ${usd(taken)} a month</small>`, `${holdback.toFixed(1)}%`) : '',
+    ...positions.map((a, i) => line(`advance${i}`, `${key('advance', esc(tidy(a.name)))}<small>${inWords(a)}${a.active ? '' : ', stopped'}${a.funded.length ? `, funded ${date(a.funded.at(-1).day, { month: 'short', day: 'numeric' })}` : ''}</small>`, usd(a.paid))),
+    ...checks.map((a, i) => line(`check${i}`, `${key('check', `${esc(tidy(a.name))}?`)}<small>${inWords(a)}. Is this an advance?</small>`, usd(a.paid))),
+    positions.length ? line('paid', `Holdback now<small class="flush">about ${usd(taken)} a month</small>`, `${holdback.toFixed(1)}%`) : '',
     unclear.length ? `<p class="note tight">${unclear.map((p) => esc(tidy(p.name))).join(' and ')} ${unclear.length > 1 ? 'have' : 'has'} too few payments to tell how often it's paid, so holdback leaves ${unclear.length > 1 ? 'them' : 'it'} out.</p>` : '',
-    all.missed.length ? line('missed', pen('missed', 'Returned advance payments'), all.missed.length) : '',
+    all.missed.length ? line('missed', key('missed', 'Returned advance payments'), all.missed.length) : '',
     all.debt.length ? line('debt', 'Other loan payments', usd(-total(all.debt))) : '',
     '<h2>Balance</h2>',
     ...(hasBalance ? [fact('Average daily balance', usd(all.average)), fact('Lowest day', usd(lowest), lowest < 0 ? 'red' : ''), line('below', 'Days below zero', all.belowZero.length)] : []),
@@ -101,18 +102,28 @@ function margin(r, i) {
   return `${select}<div class="tip">Claude: ${esc(tip.reason)}${tip.kind === 'unsure' ? '' : `<button class="use" data-use="${i}">Count as ${LABELS[tip.kind].toLowerCase()}</button>`}</div>`;
 }
 
+const ICONS = {
+  no: '<path d="M8 1.8 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.6M8 11.6v.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  yes: '<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m5.2 8.2 2 2 3.8-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  unknown: '<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.2 8h5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+};
+const state = (kind, text) => `<span class="state ${kind}"><svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[kind]}</svg>${text}</span>`;
+
 // The application beside the statements. Each answer opens the lines that prove it.
 function drawDeal() {
-  const { application: app, email } = deal, open = findings.filter((f) => f.ok === false).length;
-  const look = (f) => (f.view === 'ring' ? '<button class="link" data-ring>Show</button>' : f.view ? `<button class="link" data-v="${f.view}">Show</button>` : '');
+  const { application: app, email, statements } = deal, asks = findings.filter((f) => f.ask).length;
+  const look = (f) => (f.view === 'ring' ? '<button class="link" data-ring>View lines</button>' : f.view ? `<button class="link" data-v="${f.view}">View lines</button>` : '');
+  const fact = (label, value) => (value ? `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>` : '');
   const text = reply?.text ?? draftReply(app, findings, email?.from);
-  return `<article class="page deal"><header><h3>Deal check: ${esc(app.name)}</h3><span>${app.requested === null ? '' : `asking for ${usd(app.requested)}`}</span></header>
-    ${email ? `<details><summary>Email from ${esc(email.from)}, ${plural(email.files.length, 'attachment')}</summary><p>${esc(email.text)}</p></details>` : ''}
-    <table><thead><tr><th></th><th>Application says</th><th>Statements show</th><th></th></tr></thead><tbody>${findings.map((f) =>
-      `<tr class="${f.ok === false ? 'off' : ''}"><td>${f.about}</td><td>${esc(f.says ?? 'Not found')}</td><td>${esc(f.shows)}</td><td>${look(f)}</td></tr>`).join('')}</tbody></table>
-    <label for="reply"><b>${open ? `Draft reply, ${plural(open, 'thing')} to ask about` : 'Draft reply'}</b></label>
-    <textarea id="reply" rows="${Math.min(18, text.split('\n').length + 3)}">${esc(text)}</textarea>
-    <p class="act"><button class="use" id="approve">${reply?.at ? 'Approved' : 'Approve this reply'}</button> <button class="link" id="record">Copy deal record</button> <span id="done" role="status">${reply?.at ? `Approved by you at ${reply.at} and copied. Paste it into your email.` : 'Nothing is sent from this page.'}</span></p></article>`;
+  return `<article class="deal"><div><h2>${esc(app.name)}</h2>
+    <dl class="facts">${fact('Requested', app.requested === null ? '' : usd(app.requested))}${fact('State', app.state)}${fact('Owner', app.owner)}${fact('Broker', email?.from)}${fact('Files', `Application, ${plural(statements.length, 'statement')}`)}</dl>
+    ${email?.text ? `<details><summary>Read the email</summary><p>${esc(email.text)}</p></details>` : ''}</div>
+    <div class="checks"><table><thead><tr><th>Check</th><th>Application says</th><th>Statements show</th><th>Result</th><th></th></tr></thead><tbody>${findings.map((f) =>
+      `<tr><td>${f.about}</td><td>${esc(f.says ?? 'Not found')}</td><td>${esc(f.shows)}</td><td>${f.ok === false ? state('no', 'Ask broker') : f.ok ? state('yes', 'OK') : state('unknown', "Can't check")}</td><td>${look(f)}</td></tr>`).join('')}</tbody></table></div>
+    <div><h3><label for="reply">Reply to ${esc(email?.from || 'the broker')}</label></h3>
+    <p class="hint">${asks ? `Drafted from the ${plural(asks, 'open question')} above. Edit anything before you approve it.` : 'Nothing to ask. Edit anything before you approve it.'}</p>
+    <textarea id="reply" rows="${Math.min(18, text.split('\n').length + 2)}">${esc(text)}</textarea>
+    <div class="act"><button class="btn main" id="approve">${reply?.at ? 'Approved' : 'Approve and copy'}</button><button class="btn" id="record">Copy deal record</button><span id="done" role="status">${reply?.at ? `Approved at ${reply.at}. Paste it into your email.` : 'Nothing is sent from this page.'}</span></div></div></article>`;
 }
 
 async function copy(text) {
@@ -123,18 +134,29 @@ async function approve() {
   const text = $('reply').value, copied = await copy(text);
   reply = { text, edited: reply?.edited, at: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) };
   $('approve').textContent = 'Approved';
-  $('done').textContent = `Approved by you at ${reply.at}${copied ? ' and copied. Paste it into your email.' : '. Select the text to copy it into your email.'}`;
+  $('done').textContent = `Approved at ${reply.at}. ${copied ? 'Copied, so you can paste it into your email.' : 'Select the text to copy it into your email.'}`;
 }
 
 async function record() {
   const text = JSON.stringify(dealRecord(deal.application, findings, result, reply?.at ? reply : null), null, 2);
   $('done').textContent = (await copy(text)) ? 'Deal record copied, ready to paste into a CRM import.' : 'Copying is blocked here. The record is below.';
-  if ($('done').textContent.startsWith('Copying')) $('done').insertAdjacentHTML('afterend', `<textarea readonly rows="12">${esc(text)}</textarea>`);
+  if ($('done').textContent.startsWith('Copying') && !document.querySelector('.act + textarea')) document.querySelector('.act').insertAdjacentHTML('afterend', `<textarea readonly rows="12" aria-label="Deal record">${esc(text)}</textarea>`);
 }
 
 // One choice for every deposit that came in the same way. Each line can still be changed on its own.
 const drawGroups = (list) => `<article class="page"><header><h3>Sort these together</h3></header><table class="groups"><tbody>${list.map((g) =>
   `<tr><td>${esc(g.name === g.name.toUpperCase() ? tidy(g.name) + (g.name.includes(' ') ? '' : ' deposits') : tidy(g.name.split(' payments')[0]) + ' payments')}</td><td>${plural(g.list.length, g.paid ? 'payment' : 'deposit')}</td><td>${usd(Math.abs(total(g.list)))}</td><td><select data-group="${esc(g.name)}" class="todo" aria-label="Count all ${esc(g.name)} as"><option value="">Count all as...</option>${(g.paid ? PAID_CHOICES : CHOICES.slice(0, 3)).map((k) => `<option value="${k}">${LABELS[k]}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></article>`;
+
+function drawTabs(months) {
+  document.body.dataset.tab = tab;
+  document.querySelectorAll('[data-tab][role]').forEach((el) => el.setAttribute('aria-selected', el.dataset.tab === tab));
+  $('tab-deal').hidden = !deal;
+  const asks = findings.filter((f) => f.ask).length;
+  $('open').textContent = deal && asks ? asks : '';
+  $('open').title = plural(asks, 'open question');
+  document.querySelector('.find').hidden = tab !== 'statement';
+  $('jump').innerHTML = '<option value="">Go to month</option>' + months.map(([m]) => `<option value="${m}">${date(`${m}-15`, { month: 'long', year: 'numeric' })}</option>`).join('');
+}
 
 function drawPages() {
   const [title, every] = views[current];
@@ -142,13 +164,14 @@ function drawPages() {
   const wrong = new Set(result.breaks), index = new Map(result.rows.map((r, i) => [r, i]));
   $('rt').textContent = title;
   $('rs').textContent = plural(rows.length, 'line') + (current === 'all' ? '' : `, ${usd(total(rows), 2)}`);
-  $('all').hidden = current === 'all' && !find;
-  $('bar').hidden = current === 'all' && !find;
+  $('bar').hidden = tab === 'deal' || (current === 'all' && !find);
   $('undo').hidden = !undo;
   if (undo) $('undo').firstElementChild.textContent = undo.text;
   const months = Object.entries(Object.groupBy(rows, (r) => r.day.slice(0, 7)));
+  drawTabs(months);
+  if (tab === 'deal') { $('pages').innerHTML = drawDeal(); return; }
   const together = current === 'unsure' && !find ? groups(rows) : /^check/.test(current) && !find ? groups(rows).map((g) => ({ ...g, paid: true })) : [];
-  $('pages').innerHTML = (deal && current === 'all' && !find ? drawDeal() : '') + (together.length ? drawGroups(together) : '') + (months.map(([month, list], n) => `<article class="page" id="m-${month}">
+  $('pages').innerHTML = (together.length ? drawGroups(together) : '') + (months.map(([month, list], n) => `<article class="page" id="m-${month}">
     <header><h3>${esc(owner)}</h3><span>${date(`${month}-15`, { month: 'long', year: 'numeric' })}</span></header>
     <table><thead><tr><th>Date</th><th>Description</th><th>Withdrawals</th><th>Deposits</th><th>Balance</th><th>Counted as</th></tr></thead><tbody>${list.map((r) => {
       const i = index.get(r), amount = pen(r.kind, usd(Math.abs(r.amount), 2).slice(1));
@@ -161,13 +184,20 @@ function drawPages() {
 function draw() {
   result = analyze(statement);
   if (deal) findings = checkDeal(deal.application, result, deal.statements);
+  else findings = [];
   views = buildViews();
   if (!views[current]) current = 'all';
-  drawSums(); drawPages();
-  document.documentElement.style.setProperty('--top', `${$('top').offsetHeight}px`);
+  drawSums(); drawPages(); measure();
 }
 
+// Column names and month links stop just under the bars that stay in view.
+const barHeight = () => $('app').offsetHeight + $('top').offsetHeight;
+const measure = () => document.documentElement.style.setProperty('--top', `${barHeight()}px`);
+
+// A problem stays up until the next click, then the name of the open file comes back.
+let shown = { name: '', sample: 'deal' };
 function say(text, style = '') { $('who').textContent = text; $('who').className = style; }
+document.addEventListener('pointerdown', () => { if ($('who').className === 'bad' && shown.name) { say(shown.name); $('sample').value = shown.sample; } });
 
 function open(raw, name, tips = {}, title = name, found = null) {
   statement = prepare(raw);
@@ -176,8 +206,10 @@ function open(raw, name, tips = {}, title = name, found = null) {
   reply = null;
   suggestions = tips;
   current = 'all';
+  tab = found ? 'deal' : 'statement';
   undo = null; place = null; ring = -1; find = $('find').value = '';
   say(name);
+  shown = { name, sample: $('sample').value };
   draw();
   scrollTo(0, 0);
   document.querySelector('aside').scrollTop = 0;
@@ -216,7 +248,7 @@ async function openFiles(files, name = files.length === 1 ? files[0].name : `${f
     const { application } = parts.find((p) => p.application) ?? {}, statements = parts.filter((p) => p.rows);
     if (!statements.length) throw new Error(application ? 'That is an application. Open it together with the bank statements.' : 'No bank statements found in this email.');
     open(join(statements), skipped.length ? `${name}. Could not read ${skipped.join(', ')}` : name, tips, application?.name ?? name, application ? { application, email, statements } : null);
-  } catch (error) { say(`${error.message} Still showing the last file.`, 'bad'); $('who').scrollIntoView({ block: 'nearest' }); }
+  } catch (error) { say(`${error.message} Still showing the last file.`, 'bad'); }
 }
 
 // New facts need a new look: an approval never outlives the numbers it was given for.
@@ -245,9 +277,7 @@ function countGroup(name, kind) {
   $('back').focus({ preventScroll: true });
 }
 
-const barHeight = () => $('top').offsetHeight;
-const toTop = () => { const y = document.querySelector('main').getBoundingClientRect().top; if (y < 0 || stacked()) scrollBy(0, y); };
-const stacked = () => matchMedia('(max-width:1180px)').matches;
+const toTop = () => scrollTo(0, 0);
 
 // Remembers the line at the top of the screen, so leaving a filter puts you back where you were.
 function keepPlace() {
@@ -256,8 +286,9 @@ function keepPlace() {
 }
 
 function show(view) {
-  if (current === 'all' && !find) keepPlace();
+  if (tab === 'statement' && current === 'all' && !find) keepPlace();
   const from = current;
+  tab = 'statement';
   current = view;
   find = $('find').value = '';
   draw();
@@ -267,11 +298,22 @@ function show(view) {
   document.querySelector(`[data-v="${from}"]`)?.focus({ preventScroll: true });
 }
 
-function whole() { if (current !== 'all' || find) { current = 'all'; find = $('find').value = ''; draw(); } }
+function openTab(name) {
+  if (tab === 'statement' && current === 'all' && !find) keepPlace();
+  tab = name;
+  draw();
+  toTop();
+  const row = name === 'statement' && current === 'all' && !find && place && document.querySelector(`tr[data-i="${place.i}"]`);
+  if (row) scrollBy(0, row.getBoundingClientRect().top - place.y);
+}
+
+function whole() { if (tab !== 'statement' || current !== 'all' || find) { tab = 'statement'; current = 'all'; find = $('find').value = ''; draw(); } }
 
 document.addEventListener('click', (e) => {
   const use = e.target.closest('[data-use]');
   if (use) return count(Number(use.dataset.use), suggestions[statement.rows[use.dataset.use].desc].kind);
+  const to = e.target.closest('[role=tab]')?.dataset.tab;
+  if (to) return openTab(to);
   const month = e.target.closest('[data-m]')?.dataset.m;
   if (month) { whole(); return $(`m-${month}`)?.scrollIntoView(); }
   if (e.target.id === 'approve') return approve();
@@ -290,28 +332,38 @@ $('pages').addEventListener('keydown', (e) => {
   if (e.target.matches('select') && /^Arrow(Up|Down)$/.test(e.key) && e.target.showPicker) { e.preventDefault(); e.target.showPicker(); }
 });
 $('all').onclick = () => show('all');
-$('sums').onclick = () => { scrollTo(0, 0); };
+$('jump').onchange = (e) => { const month = e.target.value; e.target.value = ''; $(`m-${month}`)?.scrollIntoView(); };
+// Left and right arrows move between tabs, as people expect of tabs.
+document.querySelector('[role=tablist]').onkeydown = (e) => {
+  if (!/^Arrow(Left|Right)$/.test(e.key)) return;
+  const tabs = [...document.querySelectorAll('[role=tab]')].filter((el) => el.offsetParent), at = tabs.indexOf(document.activeElement);
+  const next = tabs[(at + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+  openTab(next.dataset.tab);
+  next.focus();
+};
+new ResizeObserver(measure).observe($('top'));
 // Changing the words after approving means approving again.
 $('pages').addEventListener('input', (e) => {
   if (e.target.id !== 'reply') return;
   reply = { text: e.target.value, edited: true, at: null };
-  $('approve').textContent = 'Approve this reply';
+  $('approve').textContent = 'Approve and copy';
   $('done').textContent = 'Nothing is sent from this page.';
 });
-$('find').oninput = (e) => { if (!find && current === 'all') keepPlace(); find = e.target.value.trim().toLowerCase(); drawPages(); toTop(); };
+$('find').oninput = (e) => { if (!find && current === 'all') keepPlace(); find = e.target.value.trim().toLowerCase(); drawPages(); measure(); toTop(); };
 $('back').onclick = () => { undo.before.forEach(([r, kind, changed]) => Object.assign(r, { kind, changed })); undo = null; staleReply(); draw(); $('rt').focus({ preventScroll: true }); };
 $('pages').onchange = (e) => {
   if (e.target.dataset.group && e.target.value) return countGroup(e.target.dataset.group, e.target.value);
   if (e.target.dataset.row) count(Number(e.target.dataset.row), e.target.value);
 };
-$('file').onchange = (e) => { const files = [...e.target.files]; if (files.length) openFiles(files); e.target.value = ''; };
+$('file').onchange = (e) => { const files = [...e.target.files]; if (files.length) { $('sample').value = ''; openFiles(files); } e.target.value = ''; };
 
 const get = async (path) => { const r = await fetch(new URL(`../samples/${path}`, import.meta.url)); if (!r.ok) throw new Error('The sample file did not load.'); return r; };
 const tips = async () => (await get('suggestions.json')).json();
 const sample = async (file, name) => { try { open(readCSV(await (await get(file)).text()), name, await tips(), 'Harbor Street Cafe LLC'); } catch (error) { say(error.message, 'bad'); } };
-const DEAL = 'Sample: a broker\'s email for a made-up cafe';
-const openDeal = async () => { try { await openFiles([new File([await (await get('deals/harbor-street-cafe.eml')).blob()], 'deal.eml')], DEAL, await tips()); } catch (error) { say(error.message, 'bad'); } };
-$('deal').onclick = openDeal;
-$('edited').onclick = () => sample('cafe-tampered.csv', 'Sample: the same cafe, with one deposit raised by $2,000');
-$('plain').onclick = () => sample('cafe.csv', 'Sample: a made-up cafe, September to November 2026');
-await openDeal();
+const SAMPLES = {
+  deal: async () => { try { await openFiles([new File([await (await get('deals/harbor-street-cafe.eml')).blob()], 'deal.eml')], 'New deal: Harbor Street Cafe LLC.eml', await tips()); } catch (error) { say(error.message, 'bad'); } },
+  plain: () => sample('cafe.csv', 'Harbor Street Cafe, September to November 2026.csv'),
+  edited: () => sample('cafe-tampered.csv', 'Harbor Street Cafe, one deposit raised by $2,000.csv'),
+};
+$('sample').onchange = (e) => SAMPLES[e.target.value]?.();
+await SAMPLES.deal();

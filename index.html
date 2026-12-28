@@ -1,25 +1,28 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bank statement reader</title>
-<meta name="claude:search" content="Marks up a business bank statement the way a lender would with highlighters: borrowed money, transfers, advance payments and unclear deposits each get a color. Works out real sales beside it and circles any balance that doesn't add up. Opens CSV and PDF statements. Starts with a made-up cafe.">
+<meta name="claude:search" content="Checks a business funding application against the bank statements that came with it. Lists what the application says beside what the statements show, opens the lines behind each answer, and drafts the questions for the broker. Opens .eml, PDF and CSV files. Starts with a made-up cafe.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head><body>
-<aside>
-<h1>Bank statement reader</h1>
-<p>Checks a funding application against the bank statements.</p>
+<header id="app">
+<h1>Statement reader</h1>
 <p id="who" role="status"></p>
-<p class="open"><label class="file"><input type="file" id="file" multiple accept=".csv,.pdf,.eml,text/csv,application/pdf,message/rfc822">Open files...</label></p>
-<p class="samples">Or try a sample: <button id="deal" class="link">deal email</button> <button id="plain" class="link">statement</button> <button id="edited" class="link">tampered</button></p>
-<div id="sheet"></div>
-<p class="note">Opens a saved broker email (.eml), or an application and statements together. Statements can be PDF or CSV. Your files stay in your browser.</p>
-</aside>
+<label class="pick"><span>Sample</span> <select id="sample"><option value="deal">Deal email</option><option value="plain">Statement only</option><option value="edited">Edited statement</option><option value="" hidden>Your files</option></select></label>
+<label class="btn main file"><input type="file" id="file" multiple accept=".csv,.pdf,.eml,text/csv,application/pdf,message/rfc822">Open files</label>
+</header>
+<aside aria-label="Summary"><div id="sheet"></div></aside>
 <main>
 <div id="top">
-<p class="tools"><button id="sums" class="link">Back to the sums</button> <label for="find">Find a line</label> <input id="find" type="search" autocomplete="off"></p>
-<p id="bar" hidden><b id="rt" tabindex="-1"></b> <span id="rs"></span> <button id="all" class="link">Show the whole statement</button></p>
+<div class="tools">
+<div role="tablist" aria-label="View"><button role="tab" id="tab-deal" data-tab="deal">Deal check <span id="open"></span></button><button role="tab" id="tab-statement" data-tab="statement">Statement</button><button role="tab" id="tab-summary" data-tab="summary">Summary</button></div>
+<div class="find"><select id="jump" aria-label="Go to month"></select><input id="find" type="search" autocomplete="off" placeholder="Find a line" aria-label="Find a line"></div>
+</div>
+<p id="bar" hidden><b id="rt" tabindex="-1"></b> <span id="rs"></span> <button id="all" class="link">Clear</button></p>
 <p id="undo" hidden><span></span> <button id="back" class="link">Undo</button></p>
 </div>
-<div id="pages"></div>
+<div id="pages" role="tabpanel"></div>
 </main>
 <script type="module" src="src/app.js"></script>
 </body></html>
