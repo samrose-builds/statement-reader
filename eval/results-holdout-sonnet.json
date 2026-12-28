@@ -1,0 +1,18 @@
+{
+ "set": "holdout",
+ "model": "sonnet",
+ "deposits": 60,
+ "clear": 50,
+ "sentToClaude": 40,
+ "rules": {
+  "sorted": 20,
+  "wrong": 0,
+  "falseSales": 0
+ },
+ "rulesAndClaude": {
+  "sorted": 50,
+  "wrong": 0,
+  "falseSales": 0
+ },
+ "mistakes": []
+}

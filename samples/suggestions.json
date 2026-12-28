@@ -1,0 +1,22 @@
+{
+ "ZELLE FROM M ORTEGA CATERING INV 118": {
+  "kind": "sale",
+  "reason": "Catering customer paying an invoice via Zelle."
+ },
+ "ZELLE FROM J HARGROVE": {
+  "kind": "unsure",
+  "reason": "Zelle from an individual, no purpose shown; could be personal or customer."
+ },
+ "ACH CREDIT TIDEWATER EVENTS PAYOUT BOOTH SALES": {
+  "kind": "sale",
+  "reason": "Event payout for booth sales, customer sales proceeds."
+ },
+ "MOBILE CHECK DEPOSIT": {
+  "kind": "unsure",
+  "reason": "Generic check deposit; source unknown."
+ },
+ "IRS TREAS 310 CREDIT": {
+  "kind": "notsale",
+  "reason": "IRS Treasury credit, likely a tax refund."
+ }
+}

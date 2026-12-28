@@ -1,0 +1,10 @@
+{
+  "name": "statement-reader",
+  "version": "1.0.0",
+  "description": "Reads business bank statements and works out real sales, existing cash advances and signs of tampering",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": { "start": "node tools/serve.js", "test": "node --test", "eval": "node eval/run.js" },
+  "devDependencies": { "pdfjs-dist": "6.4.299" }
+}
