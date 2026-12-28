@@ -33,30 +33,52 @@ export function makeDay(year, month, day) {
 
 export function toDay(value) {
   const text = String(value ?? '').trim();
-  const us = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (us) return makeDay(Number(us[3]), Number(us[1]), Number(us[2]));
+  const us = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})$/);
+  if (us) return makeDay(Number(us[3].padStart(4, '20')), Number(us[1]), Number(us[2]));
   const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return iso ? makeDay(Number(iso[1]), Number(iso[2]), Number(iso[3])) : null;
 }
 
+// The names banks use for each column.
 const COLUMNS = {
-  date: ['date', 'posting date', 'transaction date'],
-  desc: ['description'],
-  amount: ['amount'],
-  balance: ['balance'],
+  date: ['date', 'posting date', 'posted date', 'post date', 'transaction date', 'booking date'],
+  desc: ['description', 'transaction description', 'payee', 'details', 'name', 'memo'],
+  amount: ['amount', 'transaction amount', 'amount (usd)'],
+  credit: ['credit', 'credits', 'deposit', 'deposits', 'credit amount', 'amount credit'],
+  debit: ['debit', 'debits', 'withdrawal', 'withdrawals', 'debit amount', 'amount debit'],
+  type: ['transaction type', 'credit debit indicator', 'credit/debit'],
+  balance: ['balance', 'running bal.', 'running balance', 'available balance', 'account balance'],
 };
 
+function findColumns(row) {
+  const names = row.map((h) => h.trim().toLowerCase());
+  return Object.fromEntries(Object.entries(COLUMNS).map(([key, options]) => [key, names.indexOf(options.find((o) => names.includes(o)))]));
+}
+
 export function readCSV(text) {
-  const [head = [], ...body] = parseCSV(text.replace(/^\uFEFF/, ''));
-  const names = head.map((h) => h.trim().toLowerCase());
-  const at = Object.fromEntries(Object.entries(COLUMNS).map(([k, options]) => [k, names.findIndex((n) => options.includes(n))]));
-  if (Object.values(at).some((i) => i < 0)) throw new Error('This file needs Date, Description, Amount and Balance columns.');
+  const table = parseCSV(text.replace(/^\uFEFF/, ''));
+  // Some banks print a short summary above the column names.
+  const top = table.slice(0, 25).findIndex((r) => { const c = findColumns(r); return c.date >= 0 && c.desc >= 0 && (c.amount >= 0 || c.credit >= 0 || c.debit >= 0); });
+  let at = findColumns(table[top] ?? []), body = table.slice(top + 1);
+  // Wells Fargo exports have no column names: date, amount, a star, check number, description.
+  if (top < 0 && table[0]?.length === 5 && toDay(table[0][0]) && toCents(table[0][1]) !== null) at = { ...at, date: 0, amount: 1, desc: 4 };
+  else if (top < 0) throw new Error("Couldn't find the transactions in this file. It needs a date, a description and an amount for each one.");
+  const names = (table[top] ?? []).map((h) => h.trim().toLowerCase());
+  if (at.balance < 0 && names.includes('category') && names.includes('post date')) throw new Error('This is a credit card file, so it has no deposits to sort. Open the checking account instead.');
+
   const rows = [];
-  let unread = 0;
+  let unread = 0, opening = null;
   for (const r of body) {
-    const day = toDay(r[at.date]), amount = toCents(r[at.amount]), balance = toCents(r[at.balance]);
-    if (day === null || amount === null || balance === null) unread++;
+    const day = toDay(r[at.date]), balance = at.balance < 0 ? null : toCents(r[at.balance]);
+    let amount = at.amount < 0 ? null : toCents(r[at.amount]);
+    if (at.amount < 0) {
+      const credit = toCents(r[at.credit]), debit = toCents(r[at.debit]);
+      if (credit !== null || debit !== null) amount = Math.abs(credit ?? 0) - Math.abs(debit ?? 0);
+    } else if (amount !== null && /^debit/i.test(r[at.type]?.trim() ?? '')) amount = -Math.abs(amount);
+    // Some exports start with a line that only states the opening balance.
+    if (amount === null && balance !== null && /^(beginning|opening) balance/i.test(r[at.desc]?.trim() ?? '')) { opening = balance; continue; }
+    if (day === null || amount === null || (at.balance >= 0 && balance === null)) unread++;
     else rows.push({ day, desc: (r[at.desc] ?? '').trim(), amount, balance });
   }
-  return { rows, unread };
+  return { rows, unread, opening };
 }

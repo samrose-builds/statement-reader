@@ -8,7 +8,7 @@ const NOT_A_LENDER = /\b(capital one|advance auto)\b/i;
 const LENDER = /\b(capital|funding|advance|lending|loans?|merchant cash|sba|eidl)\b/i;
 const OWNER_MONEY = /\b(owner|shareholder|member)\b.*\b(contribution|draw)\b|\bowner\b.*\bdeposit\b/i;
 // "Transfer" alone is not enough: Stripe, PayPal and overdraft lines all use the word.
-const NOT_A_SALE = /\b(transfer|xfer) from (sav|chk|check|payroll|personal)|\b(refund|reversal|returned|tax ref|interest|cash ?back|insurance claim|deposit correction)\b/i;
+const NOT_A_SALE = /\b(transfer|xfer) from (sav|chk|check|payroll|personal)|\b(refund|reversal|returned|tax ref|interest|cash ?back|insurance claim|deposit correction|cash reward|purchase return|acct ?verify|payroll)\b/i;
 const CARD_SALES = /\b(square|stripe|shopify|toast|clover|doordash|grubhub|uber ?eats|bankcard|merch(ant)? (dep|settlement)|pos deposit|american express settlement)\b/i;
 const BOUNCED = /\b(nsf|insufficient|overdraft|returned item)\b/i;
 

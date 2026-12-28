@@ -39,3 +39,6 @@ select{font-size:16px;padding:4px 0}.use{padding:8px 12px}}
 @media(min-width:621px){.page table{table-layout:fixed}.page th:nth-child(3){width:96px}.page th:nth-child(4),.page th:nth-child(5){width:84px}}
 .tip.red{color:var(--red);font-weight:700}
 @media(hover:hover){select:not(.todo,:hover,:focus){appearance:none}select:not(.todo){padding-left:4px}}
+/* Deciding many deposits at once. */
+.page .groups td{width:auto;padding:5px 0 5px 12px;color:var(--ink);text-align:right}.page .groups td:first-child{padding-left:0;text-align:left;width:40%}.groups select{font-size:13px}.note.tight{margin-top:4px}.samples{margin-top:9px;color:var(--soft)}.samples button{color:var(--ink);margin-right:8px}
+@media(max-width:620px){.page .groups tr{grid-template-columns:1fr auto}.page .groups tr>td:nth-child(n){grid-row:auto;grid-column:auto;color:var(--ink)}}

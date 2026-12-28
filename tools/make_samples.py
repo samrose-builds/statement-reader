@@ -116,6 +116,32 @@ def write_pdf(rows, name, title, split):
     c.save()
 
 
+def write_sections(rows, name, title):
+    """Deposits and withdrawals in separate sections, with no balance on each line."""
+    c = canvas.Canvas(str(OUT / name), pagesize=letter, invariant=1)
+    up, down = [r for r in rows if r["amount"] > 0], [r for r in rows if r["amount"] < 0]
+    start, y = rows[0]["balance"] - rows[0]["amount"], 744
+    def text(x, s, right=False):
+        (c.drawRightString if right else c.drawString)(x, y, s)
+    c.setFont("Helvetica", 9)
+    text(48, title); text(560, f'{rows[0]["day"]:%B %d, %Y} through {rows[-1]["day"]:%B %d, %Y}', True); y -= 30
+    text(48, "CHECKING SUMMARY"); y -= 16
+    for label, cents in [("Beginning Balance", start), ("Deposits and Additions", sum(r["amount"] for r in up)),
+                         ("Electronic Withdrawals", sum(r["amount"] for r in down)), ("Ending Balance", rows[-1]["balance"])]:
+        text(48, label); text(560, ("-" if cents < 0 else "") + "$" + money(cents), True); y -= 14
+    for head, part in (("DEPOSITS AND ADDITIONS", up), ("ELECTRONIC WITHDRAWALS", down)):
+        y -= 14; text(48, head); y -= 16
+        text(48, "DATE"); text(110, "DESCRIPTION"); text(560, "AMOUNT", True); y -= 14
+        for r in part:
+            text(48, f'{r["day"]:%m/%d}'); text(110, r["desc"]); text(560, money(r["amount"]), True); y -= 14
+        text(48, "Total " + head.title()); text(560, "$" + money(sum(r["amount"] for r in part)), True); y -= 14
+    y -= 14; text(48, "DAILY ENDING BALANCE"); y -= 16
+    text(48, "DATE"); text(560, "AMOUNT", True); y -= 14
+    for r in rows:
+        text(48, f'{r["day"]:%m/%d}'); text(560, money(r["balance"]), True); y -= 14
+    text(48, "Sample statement for testing. Not a real account."); c.save()
+
+
 def answers(rows):
     months, close, days = {}, defaultdict(int), []
     for r in rows:
@@ -136,6 +162,7 @@ tampered = [dict(r) for r in a]
 write_csv(tampered, "cafe-tampered.csv")
 write_pdf(a, "cafe-one-column.pdf", "Harbor Street Cafe LLC", False)
 write_pdf(a, "cafe-two-column.pdf", "Harbor Street Cafe LLC", True)
+write_sections(shop(), "shop-in-sections.pdf", "Juniper Lane Shop LLC")
 write_csv(b, "shop.csv"); write_pdf(b, "shop-over-new-year.pdf", "Juniper Lane Goods LLC", True)
 json.dump(dict(cafe=answers(a), shop=answers(b)), open(OUT / "answers.json", "w"), indent=1)
 print(len(a), "cafe lines;", {k: sum(r["kind"] == k for r in a) for k in sorted({r["kind"] for r in a})}, answers(a)["below_zero"], "days below zero")
