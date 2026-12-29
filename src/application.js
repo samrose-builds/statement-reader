@@ -25,20 +25,22 @@ export function readApplication(lines) {
     labels.forEach((m, i) => {
       const key = Object.keys(m.groups).find((k) => m.groups[k]);
       const value = line.slice(m.index + m[0].length, labels[i + 1]?.index).trim().split('\t')[0].trim();
-      if (key !== 'private' && value && !/^_+$|:$/.test(value)) got[key] ??= value;
+      // A blank answer runs on to the next label on the line, such as "Signature:   Date: 12/01/2026".
+      if (key !== 'private' && value && !/^[_$\s]+$|:$|^[A-Z][\w' /]{0,30}:/i.test(value)) got[key] ??= value;
     });
   }
   if (Object.values(got).filter(Boolean).length < 3 || !got.name) return null;
   const monthly = toCents(got.monthly), annual = toCents(got.annual);
-  const none = /^(no|none|n\/a|0)\b/i;
+  const none = /^(no|none|n\/a|0)\b/i, yes = /^yes\b[\s,:;-]*/i;
+  const funders = got.advances === null && got.funders === null ? null
+    : none.test(got.advances ?? '') || none.test(got.funders ?? '') ? [] : (got.funders ?? got.advances).replace(yes, '').split(/,|;|\band\b|&/).map((s) => s.trim()).filter(Boolean);
   return {
-    name: got.name, dba: got.dba, state: got.state ? got.state.toUpperCase().replace(/^CALIFORNIA$/, 'CA') : null, owner: got.owner,
+    name: got.name, dba: got.dba, state: got.state ? got.state.toUpperCase().replace(/^(CALIFORNIA|CA)\b.*$/, 'CA') : null, owner: got.owner,
     monthly: monthly ?? (annual === null ? null : Math.round(annual / 12)),
     requested: toCents(got.requested),
     // null means the question was left blank.
-    funders: got.advances === null && got.funders === null ? null
-      : none.test(got.advances ?? '') || none.test(got.funders ?? '') ? [] : (got.funders ?? got.advances).split(/,|;|\band\b|&/).map((s) => s.trim()).filter((s) => s && !/^yes$/i.test(s)),
-    unnamed: /^y/i.test(got.advances ?? '') && !got.funders,
+    funders,
+    unnamed: /^y(es)?\b/i.test(got.advances ?? '') && !funders.length,
     signed: Boolean(got.signature),
   };
 }

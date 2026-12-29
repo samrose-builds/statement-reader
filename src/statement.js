@@ -154,6 +154,10 @@ export function analyze({ rows, unread, opening = null, closing = null, more = f
   }));
   const first = rows[0].day, end = rows.at(-1).day;
   const missing = months.filter((m) => !rows.some((r) => r.day.startsWith(m.month))).map((m) => m.month);
+  // Statements that run mid-month can lose a whole period without emptying a calendar month:
+  // no lines for two weeks, and a balance that doesn't carry over.
+  const gaps = findBreaks(rows).filter((r) => !missing.some((m) => rows[rows.indexOf(r) - 1].day < `${m}-31` && r.day > m)).map((r) => ({ from: rows[rows.indexOf(r) - 1].day, to: r.day, row: r })).filter((g) => daysBetween(g.from, g.to) >= 14);
+  const absent = gaps.reduce((sum, g) => sum + daysBetween(g.from, g.to), 0) / (365 / 12);
   const all = summarize(rows, days);
   const whole = months.filter((m) => isWhole(m.month, first, end) && !missing.includes(m.month));
   // With no whole month, scale what there is to an average month.
@@ -165,9 +169,9 @@ export function analyze({ rows, unread, opening = null, closing = null, more = f
     rows, unread, opening, more, totalsOff, days, months, breaks: findBreaks(rows, opening), hasBalance: rows.every((r) => r.balance !== null), worked: rows.some((r) => r.worked),
     // How far the lines are from the ending balance the statement prints.
     gap: closing === null || last === null ? 0 : closing - last,
-    missing,
+    missing, gaps,
     // Statements often run from the middle of one month to the next, so count days, not calendar months.
-    covered: Math.max(0, Math.round(days.length / (365 / 12)) - missing.length), positions, checks: findPositions(rows, 'check'), all,
+    covered: Math.max(0, Math.round(days.length / (365 / 12) - absent) - missing.length), positions, checks: findPositions(rows, 'check'), all,
     monthly, monthlyMost: monthly + perMonth((m) => m.unsure), taken, holdback: monthly > 0 ? (taken / monthly) * 100 : 0,
   };
 }

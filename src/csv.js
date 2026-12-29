@@ -9,7 +9,8 @@ export function parseCSV(text) {
       if (c !== '"') cell += c;
       else if (text[i + 1] === '"') { cell += '"'; i++; }
       else quoted = false;
-    } else if (c === '"') quoted = true;
+    // Only a quote at the start of a cell opens one, so 12" in a description is just text.
+    } else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; }
     else if (c === ',') { row.push(cell); cell = ''; }
     else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
     else if (c !== '\r') cell += c;
@@ -21,7 +22,7 @@ export function parseCSV(text) {
 export function toCents(value) {
   const text = String(value ?? '').trim();
   const number = Number(text.replace(/[$,()\s]/g, ''));
-  if (!text || !Number.isFinite(number)) return null;
+  if (!/\d/.test(text) || !Number.isFinite(number)) return null;
   return Math.round((/^\(.*\)$/.test(text) ? -number : number) * 100);
 }
 

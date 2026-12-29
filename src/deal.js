@@ -6,6 +6,7 @@ export const LIMITS = { months: 3, monthsInCalifornia: 4, salesGap: 0.15 };
 
 const usd = (cents) => '$' + Math.round(cents / 100).toLocaleString('en-US');
 const monthName = (month) => new Date(`${month}-15T12:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+const dayName = (day) => new Date(`${day}T12:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 const tidy = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bLlc\b/g, 'LLC');
 const list = (items) => (items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const plain = (s = '') => (s ?? '').toUpperCase().replace(/\b(LLC|INC|CORP|CO|LTD|THE)\b|[^A-Z0-9]/g, '');
@@ -15,11 +16,19 @@ export const inWords = (p) => (p.often === 'Unclear' ? usd(p.each) : `${usd(p.ea
 // ok is true, false, or null when there is nothing to compare. view names the lines that prove it.
 export function checkDeal(app, result, statements) {
   const findings = [], add = (f) => findings.push({ ask: null, view: null, ...f });
-  const { positions, checks, monthly, monthlyMost, breaks, gap, missing, unread, hasBalance, totalsOff } = result;
+  const { positions, checks, monthly, monthlyMost, breaks, gap, missing, gaps = [], unread, hasBalance, totalsOff } = result;
 
   const live = positions.filter((p) => p.active), names = live.map((p) => `${tidy(p.name)} (${inWords(p)})`);
   const told = app.funders?.map(plain) ?? [];
-  const hidden = live.filter((p) => !told.some((t) => t && (plain(p.name).includes(t) || t.includes(plain(p.name)) || plain(p.name.split(' ')[0]) === plain(app.funders[told.indexOf(t)].split(' ')[0]))));
+  const same = (p, t) => t && (plain(p.name).includes(t) || t.includes(plain(p.name))), first = (name) => plain(name.split(' ')[0]);
+  // A name that only shares its first word, such as "Kapitus LLC" and "Kapitus Servicing", can answer for one funder, not several.
+  const spare = (app.funders ?? []).filter((_, i) => !live.some((p) => same(p, told[i])));
+  const hidden = live.filter((p) => {
+    if (told.some((t) => same(p, t))) return false;
+    const at = spare.findIndex((name) => first(name) && first(name) === first(p.name));
+    if (at >= 0) spare.splice(at, 1);
+    return at < 0;
+  });
   add({
     id: 'advances', about: 'Current advances', says: app.unnamed ? 'Yes, but not who' : app.funders === null ? 'Left blank' : app.funders.length ? app.funders.join(', ') : 'None',
     shows: live.length ? `${live.length} being paid: ${list(names)}${checks.length ? `. ${checks.length} more to check: ${list(checks.map((p) => `${tidy(p.name)} (${inWords(p)})`))}` : ''}` : checks.length ? 'None known, but some payments need checking' : 'None found',
@@ -38,10 +47,11 @@ export function checkDeal(app, result, statements) {
   });
 
   const need = app.state === 'CA' ? LIMITS.monthsInCalifornia : LIMITS.months, have = result.covered;
+  const lost = [...missing.map(monthName), ...gaps.map((g) => `${dayName(g.from)} to ${dayName(g.to)}`)];
   add({
     id: 'months', about: 'Months of statements', says: `${need} needed${app.state === 'CA' ? ' (California)' : ''}`,
-    shows: missing.length ? `${have} covered, ${list(missing.map(monthName))} missing` : `${have} covered`, ok: !missing.length && have >= need,
-    ask: missing.length ? `The ${list(missing.map(monthName))} statement${missing.length > 1 ? 's are' : ' is'} missing. Can you send ${missing.length > 1 ? 'them' : 'it'}?` : have < need ? `We need ${need} months of statements and have ${have}. Can you send the rest?` : null,
+    shows: lost.length ? `${have} covered, ${list(lost)} missing` : `${have} covered`, ok: !lost.length && have >= need,
+    ask: missing.length && !gaps.length ? `The ${list(missing.map(monthName))} statement${missing.length > 1 ? 's are' : ' is'} missing. Can you send ${missing.length > 1 ? 'them' : 'it'}?` : lost.length ? `The statements for ${list(lost)} are missing. Can you send them?` : have < need ? `We need ${need} months of statements and have ${have}. Can you send the rest?` : null,
   });
 
   const printed = statements.every((s) => s.top);
@@ -51,8 +61,8 @@ export function checkDeal(app, result, statements) {
     ask: others.length ? `We couldn't find ${app.name} on ${list(others.map((s) => s.name))}. Whose account is that?` : null,
   });
 
-  // A missing month breaks the chain of balances by itself, so it isn't reported twice.
-  const altered = breaks.filter((r) => !missing.some((m) => r.day.slice(0, 7) > m && r === breaks.find((b) => b.day.slice(0, 7) > m)));
+  // A missing statement breaks the chain of balances by itself, so it isn't reported twice.
+  const altered = breaks.filter((r) => !gaps.some((g) => g.row === r) && !missing.some((m) => r.day.slice(0, 7) > m && r === breaks.find((b) => b.day.slice(0, 7) > m)));
   const wrong = altered.length || (gap && !breaks.length) || totalsOff;
   add({
     id: 'balances', about: 'Statement balances', says: '', ok: wrong || unread ? false : hasBalance ? true : null,

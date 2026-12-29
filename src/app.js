@@ -49,7 +49,7 @@ const line = (view, label, value, style = '') =>
 const fact = (label, value, style = '') => `<div class="l ${style}"><span>${label}</span><span>${value}</span></div>`;
 
 function drawSums() {
-  const { all, months, positions, checks, missing, monthly, monthlyMost, taken, holdback, breaks, days, unread, hasBalance, worked, gap, opening, more, totalsOff } = result;
+  const { all, months, positions, checks, missing, gaps, monthly, monthlyMost, taken, holdback, breaks, days, unread, hasBalance, worked, gap, opening, more, totalsOff } = result;
   const sales = total(all.sales), unclear = positions.filter((p) => p.often === 'Unclear');
   const lowest = Math.min(...days.map((d) => d.balance));
   $('sheet').innerHTML = [
@@ -64,6 +64,7 @@ function drawSums() {
     line('sale', 'True revenue', usd(sales), 'total'),
     fact('A month, on average', usd(monthly), 'soft'),
     all.unsure.length ? fact('If all undecided count', usd(monthlyMost), 'soft') : '',
+    ...gaps.map((g) => `<p class="warn">Nothing between ${date(g.from, { month: 'long', day: 'numeric' })} and ${date(g.to, { month: 'long', day: 'numeric' })}, and the balance doesn't carry over. A statement is probably missing.</p>`),
     missing.length ? `<p class="warn">${missing.map((m) => date(`${m}-15`, { month: 'long', year: 'numeric' })).join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing.</p>` : '',
     total(all.unsure) > sales ? '<p class="note tight">Too low until you sort the undecided deposits. <button class="link" data-v="unsure">Sort them</button></p>' : '',
     `<h2>By month</h2><table><tr><th></th><th>Revenue</th><th>Deposits</th>${hasBalance ? '<th>Avg. balance</th>' : ''}</tr>`,
@@ -224,7 +225,11 @@ async function read(name, data) {
   return { name, ...(await readPDF(pdfjs, data)) };
 }
 
-async function openFiles(files, name = files.length === 1 ? files[0].name : `${files.length} files`, tips = {}) {
+// Only the newest request may change the page, however long an older one takes.
+let asked = 0;
+
+async function openFiles(files, name = files.length === 1 ? files[0].name : `${files.length} files`, tips = {}, mine = ++asked) {
+  if (mine !== asked) return;
   say(`Reading ${name}`, 'busy');
   try {
     let email = null, papers = [];
@@ -244,10 +249,11 @@ async function openFiles(files, name = files.length === 1 ? files[0].name : `${f
         skipped.push(paper.name);
       }
     }
+    if (mine !== asked) return;
     const { application } = parts.find((p) => p.application) ?? {}, statements = parts.filter((p) => p.rows);
     if (!statements.length) throw new Error(application ? 'That is an application. Open it together with the bank statements.' : 'No bank statements found in this email.');
     open(join(statements), skipped.length ? `${name}. Could not read ${skipped.join(', ')}` : name, tips, application ? { application, email, statements } : null);
-  } catch (error) { say(`${error.message} Still showing the last file.`, 'bad'); }
+  } catch (error) { if (mine === asked) say(`${error.message} Still showing the last file.`, 'bad'); }
 }
 
 // New facts need a new look: an approval never outlives the numbers it was given for.
@@ -324,11 +330,14 @@ document.addEventListener('click', (e) => {
     return rings[ring].scrollIntoView({ block: 'center' });
   }
   const view = e.target.closest('[data-v]')?.dataset.v;
-  if (view) show(current === view ? 'all' : view);
+  if (view) show(tab === 'statement' && current === view ? 'all' : view);
 });
 // Arrow keys on a closed menu would pick a value straight away. Open the menu instead.
 $('pages').addEventListener('keydown', (e) => {
-  if (e.target.matches('select') && /^Arrow(Up|Down)$/.test(e.key) && e.target.showPicker) { e.preventDefault(); e.target.showPicker(); }
+  if (e.target.matches('select') && /^Arrow(Up|Down)$/.test(e.key) && e.target.showPicker) {
+    // Inside a frame on another site, browsers refuse to open it this way. The key then works as usual.
+    try { e.target.showPicker(); e.preventDefault(); } catch { /* leave the key alone */ }
+  }
 });
 $('all').onclick = () => show('all');
 $('jump').onchange = (e) => { const month = e.target.value; e.target.value = ''; $(`m-${month}`)?.scrollIntoView(); };
@@ -358,9 +367,18 @@ $('file').onchange = (e) => { const files = [...e.target.files]; if (files.lengt
 
 const get = async (path) => { const r = await fetch(new URL(`../samples/${path}`, import.meta.url)); if (!r.ok) throw new Error('The sample file did not load.'); return r; };
 const tips = async () => (await get('suggestions.json')).json();
-const sample = async (file, name) => { try { open(readCSV(await (await get(file)).text()), name, await tips()); } catch (error) { say(error.message, 'bad'); } };
+const sample = async (file, name) => {
+  const mine = ++asked;
+  try {
+    const [raw, notes] = [readCSV(await (await get(file)).text()), await tips()];
+    if (mine === asked) open(raw, name, notes);
+  } catch (error) { if (mine === asked) say(error.message, 'bad'); }
+};
 const SAMPLES = {
-  deal: async () => { try { await openFiles([new File([await (await get('deals/harbor-street-cafe.eml')).blob()], 'deal.eml')], 'New deal: Harbor Street Cafe LLC.eml', await tips()); } catch (error) { say(error.message, 'bad'); } },
+  deal: async () => {
+    const mine = ++asked;
+    try { await openFiles([new File([await (await get('deals/harbor-street-cafe.eml')).blob()], 'deal.eml')], 'New deal: Harbor Street Cafe LLC.eml', await tips(), mine); } catch (error) { if (mine === asked) say(error.message, 'bad'); }
+  },
   plain: () => sample('cafe.csv', 'Harbor Street Cafe, September to November 2026.csv'),
   edited: () => sample('cafe-tampered.csv', 'Harbor Street Cafe, one deposit raised by $2,000.csv'),
 };
